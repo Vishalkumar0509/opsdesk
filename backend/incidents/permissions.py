@@ -1,5 +1,10 @@
 from rest_framework.permissions import BasePermission
 
+from accounts.models import User
+
+
+MANAGEMENT_ROLES = {User.Role.RESPONDER, User.Role.TEAM_LEAD, User.Role.ADMINISTRATOR}
+
 
 class CanCreateAndReadIncidents(BasePermission):
     """All authenticated users can create; visibility is scoped by role."""
@@ -23,3 +28,12 @@ class CanCreateAndReadIncidents(BasePermission):
             request.user.Role.TEAM_LEAD,
             request.user.Role.ADMINISTRATOR,
         }
+
+
+class CanManageIncidents(BasePermission):
+    def has_permission(self, request, view):
+        return bool(
+            request.user
+            and request.user.is_authenticated
+            and request.user.role in MANAGEMENT_ROLES
+        )
