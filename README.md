@@ -1,6 +1,6 @@
 # OpsDesk
 
-OpsDesk is an internal IT incident management platform MVP. The backend currently supports session-authenticated incident creation, role-scoped incident visibility, status/priority/assignment workflow, audit history, and SLA tracking. The dashboard, WebSockets, and integrations remain outside the current implementation.
+OpsDesk is an internal IT incident management platform MVP. It includes session-authenticated incident creation, role-scoped incident visibility, status/priority/assignment workflow, audit history, SLA tracking, and a role-scoped operational dashboard. WebSockets and integrations remain outside the current implementation.
 
 ## Prerequisites
 
@@ -54,6 +54,9 @@ The health response is `{"status":"ok","database":"ok"}` when the database is re
 - `PATCH /api/incidents/{id}/assignment/` — assign an active responder or send `null` to unassign
 - `GET /api/incidents/{id}/activity/` — retrieve visible, read-only activity history
 - `GET /api/incidents/{id}/sla/` — retrieve visible SLA deadlines, states, and target history
+- `GET /api/dashboard/` — retrieve role-scoped incident and SLA metrics, responder workload where authorized, and the 10 newest visible activity events
+
+The dashboard follows incident visibility: Employees see only their own incident metrics and activity; Responders and Team Leads see the single team's incidents; Administrators see the initial organisation's incidents. Employee responses and UI omit responder workload. Open incidents are New, Triaged, In Progress, or Waiting; Resolved and Closed are excluded. At-risk and breached SLA totals count response and resolution milestones separately, so one incident can contribute two milestones.
 
 Incident creation accepts title, description, category, and optional affected service. Reporter identity is derived from the session; priority and status use server defaults. SLA targets are configurable through `OPSDESK_SLA_TARGETS`, a JSON mapping of priority to response and resolution seconds. The defaults are demonstration values, not industry standards. Clocks use elapsed UTC time from incident creation and do not pause while waiting. Reading an SLA endpoint or performing a workflow mutation materializes overdue milestones durably.
 

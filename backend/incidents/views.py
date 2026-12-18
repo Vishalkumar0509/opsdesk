@@ -6,6 +6,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from .models import ActivityEvent, Incident
+from .dashboard import build_dashboard
 from .permissions import CanCreateAndReadIncidents, CanManageIncidents
 from .serializers import IncidentSerializer
 from .services import InvalidStatusTransition, change_incident_field
@@ -131,3 +132,10 @@ class IncidentSlaView(APIView):
     def get(self, request, pk):
         incident = get_object_or_404(visible_incidents_for(request.user), pk=pk)
         return Response(get_sla_representation(incident.pk))
+
+
+class DashboardView(APIView):
+    permission_classes = (IsAuthenticated, CanCreateAndReadIncidents)
+
+    def get(self, request):
+        return Response(build_dashboard(request.user))

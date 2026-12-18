@@ -2,6 +2,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import F
 from django.utils import timezone
 
 from .models import ActivityEvent, SlaMilestone, SlaTargetRevision
@@ -113,6 +114,21 @@ def materialize_overdue(incident, now):
             milestone.breached_at = milestone.deadline
             milestone.save(update_fields=("state", "breached_at"))
     return milestones
+
+
+@transaction.atomic
+def materialize_overdue_for_incidents(incidents, now=None):
+    """Bulk-persist overdue pending outcomes without locking unrelated incidents."""
+    if now is None:
+        now = timezone.now()
+    scoped_ids = incidents.order_by().values("pk")
+    # Conditional UPDATE is atomic: concurrent completion/priority updates that
+    # already made a milestone terminal cannot be overwritten by this lazy breach.
+    return SlaMilestone.objects.filter(
+        incident_id__in=scoped_ids,
+        state=SlaMilestone.State.PENDING,
+        deadline__lt=now,
+    ).update(state=SlaMilestone.State.BREACHED, breached_at=F("deadline"))
 
 
 def complete_milestone(incident, kind, completed_at):
