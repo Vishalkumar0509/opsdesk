@@ -40,6 +40,18 @@ Compose builds and starts three isolated services: `opsdesk-m1-frontend`, `opsde
 
 The health response is `{"status":"ok","database":"ok"}` when the database is reachable. It returns HTTP 503 when the database check fails.
 
+## Backend API foundation
+
+- `GET /api/auth/csrf/` — obtain a CSRF token and cookie
+- `GET /api/auth/me/` — current session user, or HTTP 401 when signed out
+- `POST /api/auth/login/` — JSON `{ "username": "…", "password": "…" }`; requires the CSRF token header
+- `POST /api/auth/logout/` — end the current session; requires the CSRF token header
+- `POST /api/incidents/` — create an incident for the current user
+- `GET /api/incidents/` — list incidents visible to the current user
+- `GET /api/incidents/{id}/` — retrieve a visible incident
+
+Incident creation accepts title, description, category, and optional affected service. Reporter identity is derived from the session; priority and status use server defaults. This milestone does not implement assignment or status changes.
+
 To run in the background:
 
 ```sh
@@ -69,6 +81,8 @@ Run backend system check and tests:
 docker compose exec backend python manage.py check
 docker compose exec backend python manage.py test
 ```
+
+The backend test suite includes authentication/CSRF and incident API permission tests. It uses the PostgreSQL test database in the Compose/CI workflow.
 
 The backend test checks the health endpoint against a database-backed Django test database. These commands require the Compose services to be running.
 
