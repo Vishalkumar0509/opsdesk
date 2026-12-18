@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.shortcuts import get_object_or_404
 from rest_framework import generics, status
 from rest_framework.response import Response
@@ -8,6 +9,7 @@ from .models import ActivityEvent, Incident
 from .permissions import CanCreateAndReadIncidents, CanManageIncidents
 from .serializers import IncidentSerializer
 from .services import InvalidStatusTransition, change_incident_field
+from .sla import get_sla_representation, initialize_sla
 from .workflow_serializers import (
     ActivityEventSerializer,
     AssignmentChangeSerializer,
@@ -31,7 +33,9 @@ class IncidentListCreateView(generics.ListCreateAPIView):
         return visible_incidents_for(self.request.user)
 
     def perform_create(self, serializer):
-        serializer.save(reporter=self.request.user)
+        with transaction.atomic():
+            incident = serializer.save(reporter=self.request.user)
+            initialize_sla(incident, self.request.user)
 
 
 class IncidentDetailView(generics.RetrieveAPIView):
@@ -119,3 +123,11 @@ class IncidentActivityView(generics.ListAPIView):
         if not visible_incidents_for(request.user).filter(pk=kwargs["pk"]).exists():
             return Response(status=status.HTTP_404_NOT_FOUND)
         return super().list(request, *args, **kwargs)
+
+
+class IncidentSlaView(APIView):
+    permission_classes = (IsAuthenticated, CanCreateAndReadIncidents)
+
+    def get(self, request, pk):
+        incident = get_object_or_404(visible_incidents_for(request.user), pk=pk)
+        return Response(get_sla_representation(incident.pk))

@@ -24,6 +24,7 @@ services:
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:-local-only-not-for-deployment}
       DJANGO_DEBUG: ${DJANGO_DEBUG:-1}
       DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1,backend}
+      OPSDESK_SLA_TARGETS: ${OPSDESK_SLA_TARGETS:-}
       POSTGRES_DB: ${POSTGRES_DB:-opsdesk}
       POSTGRES_USER: ${POSTGRES_USER:-opsdesk}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-opsdesk_local_only}

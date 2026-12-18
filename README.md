@@ -1,6 +1,6 @@
 # OpsDesk
 
-OpsDesk is a planned internal IT incident management platform. This repository currently contains the Milestone 1 reproducible development foundation only; incident management, application authentication, SLA behavior, dashboards, and WebSockets are not implemented in this milestone.
+OpsDesk is an internal IT incident management platform MVP. The backend currently supports session-authenticated incident creation, role-scoped incident visibility, status/priority/assignment workflow, audit history, and SLA tracking. The dashboard, WebSockets, and integrations remain outside the current implementation.
 
 ## Prerequisites
 
@@ -49,8 +49,13 @@ The health response is `{"status":"ok","database":"ok"}` when the database is re
 - `POST /api/incidents/` — create an incident for the current user
 - `GET /api/incidents/` — list incidents visible to the current user
 - `GET /api/incidents/{id}/` — retrieve a visible incident
+- `PATCH /api/incidents/{id}/status/` — change status using the approved workflow
+- `PATCH /api/incidents/{id}/priority/` — change priority and revise pending SLA targets
+- `PATCH /api/incidents/{id}/assignment/` — assign an active responder or send `null` to unassign
+- `GET /api/incidents/{id}/activity/` — retrieve visible, read-only activity history
+- `GET /api/incidents/{id}/sla/` — retrieve visible SLA deadlines, states, and target history
 
-Incident creation accepts title, description, category, and optional affected service. Reporter identity is derived from the session; priority and status use server defaults. This milestone does not implement assignment or status changes.
+Incident creation accepts title, description, category, and optional affected service. Reporter identity is derived from the session; priority and status use server defaults. SLA targets are configurable through `OPSDESK_SLA_TARGETS`, a JSON mapping of priority to response and resolution seconds. The defaults are demonstration values, not industry standards. Clocks use elapsed UTC time from incident creation and do not pause while waiting. Reading an SLA endpoint or performing a workflow mutation materializes overdue milestones durably.
 
 To run in the background:
 
@@ -82,7 +87,7 @@ docker compose exec backend python manage.py check
 docker compose exec backend python manage.py test
 ```
 
-The backend test suite includes authentication/CSRF and incident API permission tests. It uses the PostgreSQL test database in the Compose/CI workflow.
+The backend test suite includes authentication/CSRF, role and visibility permissions, incident workflow/audit history, SLA calculations and history, and database-backed health checks. It uses the PostgreSQL test database in the Compose/CI workflow.
 
 The backend test checks the health endpoint against a database-backed Django test database. These commands require the Compose services to be running.
 

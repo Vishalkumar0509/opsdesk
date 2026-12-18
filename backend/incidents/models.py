@@ -70,6 +70,7 @@ class ActivityEvent(models.Model):
         STATUS_CHANGED = "STATUS_CHANGED", "Status changed"
         PRIORITY_CHANGED = "PRIORITY_CHANGED", "Priority changed"
         ASSIGNMENT_CHANGED = "ASSIGNMENT_CHANGED", "Assignment changed"
+        SLA_TARGET_REVISED = "SLA_TARGET_REVISED", "SLA target revised"
 
     incident = models.ForeignKey(
         Incident,
@@ -103,3 +104,98 @@ class ActivityEvent(models.Model):
 
     def __str__(self):
         return f"{self.incident.reference}: {self.get_action_display()}"
+
+
+class SlaMilestone(models.Model):
+    class Kind(models.TextChoices):
+        RESPONSE = "RESPONSE", "Response"
+        RESOLUTION = "RESOLUTION", "Resolution"
+
+    class State(models.TextChoices):
+        PENDING = "PENDING", "Pending"
+        BREACHED = "BREACHED", "Breached"
+        MET = "MET", "Met"
+
+    incident = models.ForeignKey(
+        Incident,
+        on_delete=models.PROTECT,
+        related_name="sla_milestones",
+    )
+    kind = models.CharField(max_length=12, choices=Kind.choices)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.PENDING)
+    target_seconds = models.PositiveIntegerField()
+    deadline = models.DateTimeField()
+    breached_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("incident", "kind"), name="unique_incident_sla_milestone")
+        ]
+        ordering = ("kind", "id")
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).first()
+            if previous and previous.state in (self.State.MET, self.State.BREACHED):
+                breach_completion_only = (
+                    previous.state == self.State.BREACHED
+                    and previous.completed_at is None
+                    and self.completed_at is not None
+                    and previous.incident_id == self.incident_id
+                    and previous.kind == self.kind
+                    and previous.state == self.state
+                    and previous.target_seconds == self.target_seconds
+                    and previous.deadline == self.deadline
+                    and previous.breached_at == self.breached_at
+                )
+                if not breach_completion_only:
+                    from django.core.exceptions import ValidationError
+
+                    raise ValidationError("Completed SLA outcomes and target snapshots are immutable.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        if self.state != self.State.PENDING:
+            from django.core.exceptions import ValidationError
+
+            raise ValidationError("Recorded SLA outcomes are immutable.")
+        return super().delete(*args, **kwargs)
+
+
+class SlaTargetRevision(models.Model):
+    class Kind(models.TextChoices):
+        INITIAL = "INITIAL", "Initial targets"
+        PRIORITY_CHANGE = "PRIORITY_CHANGE", "Priority change"
+
+    incident = models.ForeignKey(
+        Incident,
+        on_delete=models.PROTECT,
+        related_name="sla_target_revisions",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="sla_target_revisions",
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    old_priority = models.CharField(max_length=10, choices=Incident.Priority.choices, null=True, blank=True)
+    new_priority = models.CharField(max_length=10, choices=Incident.Priority.choices)
+    old_targets = models.JSONField(null=True, blank=True)
+    new_targets = models.JSONField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "id")
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            from django.core.exceptions import ValidationError
+
+            raise ValidationError("SLA target history is immutable.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+
+        raise ValidationError("SLA target history is immutable.")

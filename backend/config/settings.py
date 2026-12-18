@@ -1,4 +1,5 @@
 import os
+import json
 from pathlib import Path
 
 
@@ -85,6 +86,15 @@ DATABASES = {
         "CONN_MAX_AGE": 60,
     }
 }
+
+_DEFAULT_OPSDESK_SLA_TARGETS = {
+    "CRITICAL": {"response_seconds": 900, "resolution_seconds": 14400},
+    "HIGH": {"response_seconds": 3600, "resolution_seconds": 28800},
+    "MEDIUM": {"response_seconds": 14400, "resolution_seconds": 86400},
+    "LOW": {"response_seconds": 28800, "resolution_seconds": 259200},
+}
+_sla_targets_env = os.environ.get("OPSDESK_SLA_TARGETS")
+OPSDESK_SLA_TARGETS = json.loads(_sla_targets_env) if _sla_targets_env else _DEFAULT_OPSDESK_SLA_TARGETS
 
 LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"

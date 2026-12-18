@@ -2,6 +2,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .models import ActivityEvent, Incident
+from .sla import complete_milestone, ensure_sla_records, materialize_overdue, revise_pending_targets
 
 
 ALLOWED_STATUS_TRANSITIONS = {
@@ -24,6 +25,9 @@ class InvalidStatusTransition(Exception):
 @transaction.atomic
 def change_incident_field(*, incident_id, actor, field, value, action, describe_value=str):
     incident = Incident.objects.select_for_update().get(pk=incident_id)
+    now = timezone.now()
+    ensure_sla_records(incident)
+    materialize_overdue(incident, now)
     previous = getattr(incident, field)
     if previous == value:
         return incident
@@ -33,7 +37,7 @@ def change_incident_field(*, incident_id, actor, field, value, action, describe_
     old_value = describe_value(previous)
     new_value = describe_value(value)
     setattr(incident, field, value)
-    incident.updated_at = timezone.now()
+    incident.updated_at = now
     incident.save(update_fields=(field, "updated_at"))
     ActivityEvent.objects.create(
         incident=incident,
@@ -42,4 +46,17 @@ def change_incident_field(*, incident_id, actor, field, value, action, describe_
         old_value=old_value,
         new_value=new_value,
     )
+    if field == "priority":
+        revise_pending_targets(
+            incident=incident,
+            actor=actor,
+            old_priority=previous,
+            new_priority=value,
+        )
+        materialize_overdue(incident, now)
+    elif field == "status":
+        if previous == Incident.Status.NEW and value == Incident.Status.TRIAGED:
+            complete_milestone(incident, "RESPONSE", now)
+        if value == Incident.Status.RESOLVED:
+            complete_milestone(incident, "RESOLUTION", now)
     return incident
