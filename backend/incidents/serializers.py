@@ -1,7 +1,7 @@
 from django.db import IntegrityError, transaction
 from rest_framework import serializers
 
-from .models import Incident, generate_incident_reference
+from .models import Incident, IncidentComment, generate_incident_reference
 
 
 class IncidentSerializer(serializers.ModelSerializer):
@@ -72,3 +72,27 @@ class IncidentSerializer(serializers.ModelSerializer):
         raise serializers.ValidationError(
             {"reference": "Could not allocate a unique incident reference. Please retry."}
         )
+
+
+class IncidentCommentSerializer(serializers.ModelSerializer):
+    author = serializers.CharField(source="author.username", read_only=True)
+
+    class Meta:
+        model = IncidentComment
+        fields = ("id", "author", "body", "created_at")
+        read_only_fields = ("id", "author", "created_at")
+
+    def validate(self, attrs):
+        protected_fields = {"author", "author_id", "incident", "incident_id", "created_at"}
+        supplied = protected_fields.intersection(self.initial_data)
+        if supplied:
+            raise serializers.ValidationError(
+                {field: "This field is assigned by the server." for field in sorted(supplied)}
+            )
+        return attrs
+
+    def validate_body(self, value):
+        body = value.strip()
+        if not body:
+            raise serializers.ValidationError("A comment cannot be blank.")
+        return body

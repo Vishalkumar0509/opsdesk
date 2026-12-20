@@ -5,10 +5,10 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
-from .models import ActivityEvent, Incident
+from .models import ActivityEvent, Incident, IncidentComment
 from .dashboard import build_dashboard
 from .permissions import CanCreateAndReadIncidents, CanManageIncidents
-from .serializers import IncidentSerializer
+from .serializers import IncidentCommentSerializer, IncidentSerializer
 from .services import InvalidStatusTransition, change_incident_field
 from .sla import get_sla_representation, initialize_sla
 from .workflow_serializers import (
@@ -124,6 +124,33 @@ class IncidentActivityView(generics.ListAPIView):
         if not visible_incidents_for(request.user).filter(pk=kwargs["pk"]).exists():
             return Response(status=status.HTTP_404_NOT_FOUND)
         return super().list(request, *args, **kwargs)
+
+
+class IncidentCommentListCreateView(APIView):
+    permission_classes = (IsAuthenticated, CanCreateAndReadIncidents)
+
+    def get_incident(self, request, pk):
+        return get_object_or_404(visible_incidents_for(request.user), pk=pk)
+
+    def get(self, request, pk):
+        incident = self.get_incident(request, pk)
+        comments = IncidentComment.objects.filter(incident=incident).select_related("author")
+        return Response(IncidentCommentSerializer(comments, many=True).data)
+
+    def post(self, request, pk):
+        incident = self.get_incident(request, pk)
+        serializer = IncidentCommentSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            comment = serializer.save(incident=incident, author=request.user)
+            ActivityEvent.objects.create(
+                incident=incident,
+                actor=request.user,
+                action=ActivityEvent.Action.COMMENT_ADDED,
+                old_value=None,
+                new_value={"comment_id": comment.pk, "body": comment.body},
+            )
+        return Response(IncidentCommentSerializer(comment).data, status=status.HTTP_201_CREATED)
 
 
 class IncidentSlaView(APIView):

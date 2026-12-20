@@ -26,6 +26,15 @@ Copy-Item .env.example .env
 
 The example values are for local development only. `.env` is ignored by Git. Do not replace these with production secrets or commit a real `.env` file.
 
+## Production configuration requirements
+
+`.env.example` and the fallback secret/database password are for local development only. When `DJANGO_DEBUG=0`, Django startup requires:
+
+- An explicitly set `DJANGO_SECRET_KEY`, at least 50 characters long and containing at least 16 distinct characters. Generate it randomly with Django's `get_random_secret_key()` and provide it through deployment secret management; never use the local example value.
+- An explicitly set, non-empty `POSTGRES_PASSWORD`; the local fallback password is not accepted in production mode.
+
+With `DJANGO_DEBUG=0`, both session and CSRF cookies have `Secure` enabled. Production must use HTTPS and separately configure the exact `DJANGO_ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` values for its eventual deployment. No hosting provider or deployment infrastructure is selected here.
+
 ## Start the application
 
 ```sh
@@ -52,11 +61,21 @@ The health response is `{"status":"ok","database":"ok"}` when the database is re
 - `PATCH /api/incidents/{id}/status/` — change status using the approved workflow
 - `PATCH /api/incidents/{id}/priority/` — change priority and revise pending SLA targets
 - `PATCH /api/incidents/{id}/assignment/` — assign an active responder or send `null` to unassign
+- `GET /api/incidents/{id}/comments/` — list public comments for an incident visible to the current user
+- `POST /api/incidents/{id}/comments/` — add a public comment using JSON `{ "body": "…" }`; requires the CSRF token header
 - `GET /api/incidents/{id}/activity/` — retrieve visible, read-only activity history
 - `GET /api/incidents/{id}/sla/` — retrieve visible SLA deadlines, states, and target history
 - `GET /api/dashboard/` — retrieve role-scoped incident and SLA metrics, responder workload where authorized, and the 10 newest visible activity events
+- `GET /api/users/` — Administrator-only list of user profile, role, and active-status fields
+- `POST /api/users/` — Administrator-only user creation with username, password, role, and optional profile fields
+- `PATCH /api/users/{id}/` — Administrator-only role, active-status, or profile update
+- `POST /api/users/{id}/password/` — Administrator-only password reset
 
 The dashboard follows incident visibility: Employees see only their own incident metrics and activity; Responders and Team Leads see the single team's incidents; Administrators see the initial organisation's incidents. Employee responses and UI omit responder workload. Open incidents are New, Triaged, In Progress, or Waiting; Resolved and Closed are excluded. At-risk and breached SLA totals count response and resolution milestones separately, so one incident can contribute two milestones.
+
+User management is available only to Administrator-role accounts. The API returns profile fields, role, and active status but never password data. Administrators can create users, update roles/profile fields and active status, and reset passwords. The API prevents self-deactivation and prevents deactivation or demotion of the last active Administrator. User administration uses the existing session authentication and CSRF protection; it does not create a separate authentication path.
+
+Incident comments are public to every authenticated user who can view that incident; Employees can read and add comments on their own incidents. Comment bodies cannot be blank, and the API sets the author and timestamp from the authenticated request/server.
 
 Incident creation accepts title, description, category, and optional affected service. Reporter identity is derived from the session; priority and status use server defaults. SLA targets are configurable through `OPSDESK_SLA_TARGETS`, a JSON mapping of priority to response and resolution seconds. The defaults are demonstration values, not industry standards. Clocks use elapsed UTC time from incident creation and do not pause while waiting. Reading an SLA endpoint or performing a workflow mutation materializes overdue milestones durably.
 
@@ -90,7 +109,7 @@ docker compose exec backend python manage.py check
 docker compose exec backend python manage.py test
 ```
 
-The backend test suite includes authentication/CSRF, role and visibility permissions, incident workflow/audit history, SLA calculations and history, and database-backed health checks. It uses the PostgreSQL test database in the Compose/CI workflow.
+The backend test suite includes authentication/CSRF, role and visibility permissions, incident workflow/audit history, public comments, Administrator user management, SLA calculations and history, and database-backed health checks. It uses the PostgreSQL test database in the Compose/CI workflow.
 
 The backend test checks the health endpoint against a database-backed Django test database. These commands require the Compose services to be running.
 
@@ -106,7 +125,7 @@ The named PostgreSQL volume remains, so database state persists after shutdown. 
 
 ## Development layout
 
-- `frontend/` — React + Vite app and frontend test scaffold
+- `frontend/` — React + Vite application and frontend tests
 - `backend/` — Django project, Django REST Framework configuration, and DB-aware health endpoint
 - `compose.yaml` — project-scoped services and persistent PostgreSQL storage
 - `.env.example` — non-secret local configuration example

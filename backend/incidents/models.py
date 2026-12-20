@@ -71,6 +71,7 @@ class ActivityEvent(models.Model):
         PRIORITY_CHANGED = "PRIORITY_CHANGED", "Priority changed"
         ASSIGNMENT_CHANGED = "ASSIGNMENT_CHANGED", "Assignment changed"
         SLA_TARGET_REVISED = "SLA_TARGET_REVISED", "SLA target revised"
+        COMMENT_ADDED = "COMMENT_ADDED", "Comment added"
 
     incident = models.ForeignKey(
         Incident,
@@ -104,6 +105,39 @@ class ActivityEvent(models.Model):
 
     def __str__(self):
         return f"{self.incident.reference}: {self.get_action_display()}"
+
+
+class IncidentComment(models.Model):
+    incident = models.ForeignKey(
+        Incident,
+        on_delete=models.PROTECT,
+        related_name="comments",
+    )
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="incident_comments",
+    )
+    body = models.TextField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "id")
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            from django.core.exceptions import ValidationError
+
+            raise ValidationError("Incident comments are immutable.")
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        from django.core.exceptions import ValidationError
+
+        raise ValidationError("Incident comments are immutable.")
+
+    def __str__(self):
+        return f"{self.incident.reference}: comment by {self.author.username}"
 
 
 class SlaMilestone(models.Model):
