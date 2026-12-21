@@ -17,20 +17,49 @@ print(json.dumps({
     'database_password': settings.DATABASES['default']['PASSWORD'],
     'session_cookie_secure': settings.SESSION_COOKIE_SECURE,
     'csrf_cookie_secure': settings.CSRF_COOKIE_SECURE,
+    'secure_ssl_redirect': settings.SECURE_SSL_REDIRECT,
+    'secure_proxy_ssl_header': getattr(settings, 'SECURE_PROXY_SSL_HEADER', None),
+    'hsts_seconds': settings.SECURE_HSTS_SECONDS,
+    'allowed_hosts': settings.ALLOWED_HOSTS,
+    'csrf_trusted_origins': settings.CSRF_TRUSTED_ORIGINS,
+    'static_url': settings.STATIC_URL,
+    'static_root': str(settings.STATIC_ROOT),
 }))
 """
 
 
 class ProductionConfigurationTests(SimpleTestCase):
-    def load_settings(self, *, debug, secret_key=None, postgres_password=None):
+    def load_settings(
+        self,
+        *,
+        debug,
+        secret_key=None,
+        postgres_password=None,
+        allowed_hosts=None,
+        csrf_origins=None,
+    ):
         environment = os.environ.copy()
-        for name in ("DJANGO_DEBUG", "DJANGO_SECRET_KEY", "POSTGRES_PASSWORD"):
+        for name in (
+            "DJANGO_DEBUG",
+            "DJANGO_SECRET_KEY",
+            "POSTGRES_PASSWORD",
+            "DJANGO_ALLOWED_HOSTS",
+            "CSRF_TRUSTED_ORIGINS",
+        ):
             environment.pop(name, None)
         environment["DJANGO_DEBUG"] = "1" if debug else "0"
         if secret_key is not None:
             environment["DJANGO_SECRET_KEY"] = secret_key
         if postgres_password is not None:
             environment["POSTGRES_PASSWORD"] = postgres_password
+        if not debug and allowed_hosts is None:
+            allowed_hosts = "opsdesk.example.test"
+        if not debug and csrf_origins is None:
+            csrf_origins = "https://opsdesk.example.test"
+        if allowed_hosts is not None:
+            environment["DJANGO_ALLOWED_HOSTS"] = allowed_hosts
+        if csrf_origins is not None:
+            environment["CSRF_TRUSTED_ORIGINS"] = csrf_origins
 
         return subprocess.run(
             [sys.executable, "-c", SETTINGS_PROBE],
@@ -71,6 +100,22 @@ class ProductionConfigurationTests(SimpleTestCase):
                 )
                 self.assertIn(expected_message, result.stderr)
 
+    def test_production_requires_explicit_hosts_and_https_csrf_origins(self):
+        for allowed_hosts, csrf_origins, expected_message in (
+            ("", "https://opsdesk.example.test", "DJANGO_ALLOWED_HOSTS must contain explicit hosts"),
+            ("opsdesk.example.test", "http://opsdesk.example.test", "CSRF_TRUSTED_ORIGINS must contain HTTPS origins"),
+        ):
+            with self.subTest(allowed_hosts=allowed_hosts, csrf_origins=csrf_origins):
+                result = self.load_settings(
+                    debug=False,
+                    secret_key=STRONG_SECRET_KEY,
+                    postgres_password="production-db-passphrase",
+                    allowed_hosts=allowed_hosts,
+                    csrf_origins=csrf_origins,
+                )
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(expected_message, result.stderr)
+
     def test_valid_production_configuration_uses_explicit_values_and_secure_cookies(self):
         result = self.load_settings(
             debug=False,
@@ -84,6 +129,13 @@ class ProductionConfigurationTests(SimpleTestCase):
         self.assertEqual(configuration["database_password"], "production-db-passphrase")
         self.assertTrue(configuration["session_cookie_secure"])
         self.assertTrue(configuration["csrf_cookie_secure"])
+        self.assertTrue(configuration["secure_ssl_redirect"])
+        self.assertEqual(configuration["secure_proxy_ssl_header"], ["HTTP_X_FORWARDED_PROTO", "https"])
+        self.assertEqual(configuration["hsts_seconds"], 3600)
+        self.assertEqual(configuration["allowed_hosts"], ["opsdesk.example.test"])
+        self.assertEqual(configuration["csrf_trusted_origins"], ["https://opsdesk.example.test"])
+        self.assertEqual(configuration["static_url"], "/static/")
+        self.assertTrue(configuration["static_root"].endswith("staticfiles"))
 
     def test_local_development_fallbacks_and_cookie_defaults_are_preserved(self):
         result = self.load_settings(debug=True)
@@ -94,3 +146,6 @@ class ProductionConfigurationTests(SimpleTestCase):
         self.assertEqual(configuration["database_password"], "opsdesk_local_only")
         self.assertFalse(configuration["session_cookie_secure"])
         self.assertFalse(configuration["csrf_cookie_secure"])
+        self.assertFalse(configuration["secure_ssl_redirect"])
+        self.assertEqual(configuration["hsts_seconds"], 0)
+        self.assertEqual(configuration["static_url"], "static/")

@@ -1,0 +1,53 @@
+name: opsdesk-production
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.production
+    image: opsdesk-backend:production
+    environment:
+      DJANGO_DEBUG: "0"
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?Set a strong production Django secret}"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:?Set the public DNS host(s)},backend"
+      CSRF_TRUSTED_ORIGINS: "${CSRF_TRUSTED_ORIGINS:?Set the HTTPS frontend origin(s)}"
+      DJANGO_SECURE_HSTS_SECONDS: "${DJANGO_SECURE_HSTS_SECONDS:-3600}"
+      POSTGRES_DB: "${POSTGRES_DB:?Set the external PostgreSQL database name}"
+      POSTGRES_USER: "${POSTGRES_USER:?Set the external PostgreSQL username}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set the external PostgreSQL password}"
+      POSTGRES_HOST: "${POSTGRES_HOST:?Set the external PostgreSQL host}"
+      POSTGRES_PORT: "${POSTGRES_PORT:?Set the external PostgreSQL port}"
+      OPSDESK_SLA_TARGETS: "${OPSDESK_SLA_TARGETS:-}"
+    expose:
+      - "8000"
+    volumes:
+      - production_static:/app/staticfiles
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import Request, urlopen; request = Request('http://127.0.0.1:8000/api/health/', headers={'Host': 'backend', 'X-Forwarded-Proto': 'https'}); urlopen(request, timeout=3).read()"
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.production
+    image: opsdesk-web:production
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${OPSDESK_WEB_PORT:-8080}:80"
+    volumes:
+      - production_static:/usr/share/nginx/html/static:ro
+    restart: unless-stopped
+
+volumes:
+  production_static:
+    name: opsdesk_production_static

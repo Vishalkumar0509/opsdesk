@@ -35,6 +35,30 @@ The example values are for local development only. `.env` is ignored by Git. Do 
 
 With `DJANGO_DEBUG=0`, both session and CSRF cookies have `Secure` enabled. Production must use HTTPS and separately configure the exact `DJANGO_ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` values for its eventual deployment. No hosting provider or deployment infrastructure is selected here.
 
+## Production image build (not a deployment)
+
+The production configuration is separate from `compose.yaml`; the local development commands above remain unchanged. It builds Django with Gunicorn and builds the React assets into an Nginx image. Nginx serves the app and proxies `/api/` and `/admin/` on the same origin. PostgreSQL is external and must already be available; the production Compose file does not start a database.
+
+Provide these values in the shell or deployment secret manager before building or starting production services. Do not create or commit a production `.env` containing credentials:
+
+- `DJANGO_SECRET_KEY`: explicit random key, at least 50 characters and at least 16 distinct characters.
+- `DJANGO_ALLOWED_HOSTS`: comma-separated exact DNS hostnames.
+- `CSRF_TRUSTED_ORIGINS`: comma-separated HTTPS origins, for example `https://opsdesk.example.test`.
+- `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_HOST`, and `POSTGRES_PORT`: credentials and connection details for the external PostgreSQL service. The local fallback password is rejected.
+- Optional `DJANGO_SECURE_HSTS_SECONDS`, `GUNICORN_WORKERS`, `OPSDESK_WEB_PORT`, and `OPSDESK_SLA_TARGETS`.
+
+The production web container binds to loopback by default on port 8080. Place it behind a trusted HTTPS-terminating ingress that is the only route to that listener and overwrites `X-Forwarded-Proto` with `https`. Django trusts that header for HTTPS detection and redirects HTTP requests. This configuration does not provide TLS certificates, an ingress, a database, hosting resources, or a deployment. Do not expose the loopback listener directly to untrusted networks.
+
+After setting the required environment values, the production images can be built and the schema migrated with:
+
+```sh
+docker compose -f compose.production.yaml build
+docker compose -f compose.production.yaml run --rm backend python manage.py migrate --noinput
+docker compose -f compose.production.yaml up -d
+```
+
+These commands build and start only the separate production configuration; they have not been run as part of this configuration change. `compose.yaml` remains the local development workflow.
+
 ## Start the application
 
 ```sh

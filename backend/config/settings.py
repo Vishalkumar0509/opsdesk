@@ -1,6 +1,7 @@
 import os
 import json
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.core.exceptions import ImproperlyConfigured
 
@@ -105,13 +106,50 @@ SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SECURE = not DEBUG
-CSRF_TRUSTED_ORIGINS = [
-    origin
-    for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
-    if origin
-]
 
 if not DEBUG:
+    _configured_hosts = [
+        host.strip()
+        for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "").split(",")
+        if host.strip()
+    ]
+    if not _configured_hosts or "*" in _configured_hosts:
+        raise ImproperlyConfigured(
+            "DJANGO_ALLOWED_HOSTS must contain explicit hosts when DJANGO_DEBUG=0."
+        )
+    ALLOWED_HOSTS = _configured_hosts
+
+    _configured_csrf_origins = [
+        origin.strip()
+        for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+        if origin.strip()
+    ]
+    if not _configured_csrf_origins:
+        raise ImproperlyConfigured(
+            "CSRF_TRUSTED_ORIGINS must contain HTTPS origins when DJANGO_DEBUG=0."
+        )
+    for _origin in _configured_csrf_origins:
+        _parsed_origin = urlsplit(_origin)
+        if (
+            _parsed_origin.scheme != "https"
+            or not _parsed_origin.netloc
+            or _parsed_origin.path not in ("", "/")
+            or _parsed_origin.query
+            or _parsed_origin.fragment
+        ):
+            raise ImproperlyConfigured(
+                "CSRF_TRUSTED_ORIGINS must contain HTTPS origins without paths when DJANGO_DEBUG=0."
+            )
+    CSRF_TRUSTED_ORIGINS = _configured_csrf_origins
+
+    SECURE_SSL_REDIRECT = True
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "3600"))
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+    SECURE_HSTS_PRELOAD = False
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    STATIC_URL = "/static/"
+
     _postgres_password = os.environ.get("POSTGRES_PASSWORD")
     if not _postgres_password or not _postgres_password.strip():
         raise ImproperlyConfigured(
@@ -121,6 +159,17 @@ if not DEBUG:
         raise ImproperlyConfigured(
             "POSTGRES_PASSWORD must not use the local development fallback when DJANGO_DEBUG=0."
         )
+else:
+    CSRF_TRUSTED_ORIGINS = [
+        origin
+        for origin in os.environ.get("CSRF_TRUSTED_ORIGINS", "").split(",")
+        if origin
+    ]
+    SECURE_SSL_REDIRECT = False
+    SECURE_HSTS_SECONDS = 0
+    STATIC_URL = "static/"
+
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DATABASES = {
     "default": {
@@ -133,6 +182,7 @@ DATABASES = {
         "HOST": os.environ.get("POSTGRES_HOST", "127.0.0.1"),
         "PORT": os.environ.get("POSTGRES_PORT", "5432"),
         "CONN_MAX_AGE": 60,
+        "OPTIONS": {"sslmode": "require"} if not DEBUG else {},
     }
 }
 
@@ -149,5 +199,4 @@ LANGUAGE_CODE = "en-us"
 TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
-STATIC_URL = "static/"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
