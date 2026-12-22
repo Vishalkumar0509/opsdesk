@@ -24,6 +24,7 @@ export default function App() {
   const [csrfToken, setCsrfToken] = useState('')
   const [state, setState] = useState('bootstrapping')
   const [authError, setAuthError] = useState('')
+  const [authMode, setAuthMode] = useState('login')
   const [page, setPage] = useState('dashboard')
   const [incidents, setIncidents] = useState([])
   const [incidentState, setIncidentState] = useState('idle')
@@ -249,6 +250,52 @@ export default function App() {
     }
   }
 
+
+  async function handleRegister(event) {
+    event.preventDefault()
+    setAuthError('')
+    const form = new FormData(event.currentTarget)
+    const password = form.get('password')
+
+    if (password !== form.get('confirmPassword')) {
+      setAuthError('Passwords do not match.')
+      return
+    }
+
+    setState('signing-up')
+    try {
+      const response = await fetch('/api/auth/register/', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-CSRFToken': csrfToken,
+        },
+        body: JSON.stringify({
+          username: form.get('username'),
+          email: form.get('email'),
+          password,
+        }),
+      })
+      const result = await response.json()
+
+      if (!response.ok) {
+        const details = Object.values(result).flat().join(' ')
+        setAuthError(result.detail || details || 'Registration failed. Please try again.')
+        setState('login')
+        return
+      }
+
+      setUser(result.user)
+      setCsrfToken(result.csrfToken)
+      setData(null)
+      setState('dashboard-loading')
+    } catch {
+      setAuthError('Could not reach OpsDesk. Check your connection and try again.')
+      setState('login')
+    }
+  }
+
   async function handleLogout() {
     setAuthError('')
     try {
@@ -407,7 +454,33 @@ export default function App() {
 
   if (state === 'bootstrapping') return <main className="dashboard"><p role="status">Checking your session…</p></main>
   if (state === 'bootstrap-error') return <main className="dashboard"><h1>Authentication unavailable</h1><p role="alert">Could not initialize secure sign in. Check your connection and reload.</p></main>
-  if (state === 'login' || state === 'signing-in') return <main className="dashboard auth-page"><section className="auth-card"><span className="eyebrow">OPSDESK · IT OPERATIONS</span><h1>Sign in</h1><p>Use your OpsDesk account to continue.</p><form onSubmit={handleLogin}><label htmlFor="username">Username</label><input id="username" name="username" autoComplete="username" required disabled={state === 'signing-in'} /><label htmlFor="password">Password</label><input id="password" name="password" type="password" autoComplete="current-password" required disabled={state === 'signing-in'} />{authError && <p role="alert">{authError}</p>}<button type="submit" disabled={state === 'signing-in'}>{state === 'signing-in' ? 'Signing in…' : 'Sign in'}</button></form></section></main>
+  if (state === 'login' || state === 'signing-in' || state === 'signing-up') return <main className="dashboard auth-page"><section className="auth-card">
+    <span className="eyebrow">OPSDESK · IT OPERATIONS</span>
+    <h1>{authMode === 'login' ? 'Sign in' : 'Create your account'}</h1>
+    <p>{authMode === 'login' ? 'Use your OpsDesk account to continue.' : 'Register to start reporting and tracking incidents.'}</p>
+    {authMode === 'login' ? <form onSubmit={handleLogin}>
+      <label htmlFor="username">Username</label>
+      <input id="username" name="username" autoComplete="username" required disabled={state === 'signing-in'} />
+      <label htmlFor="password">Password</label>
+      <input id="password" name="password" type="password" autoComplete="current-password" required disabled={state === 'signing-in'} />
+      {authError && <p role="alert">{authError}</p>}
+      <button type="submit" disabled={state === 'signing-in'}>{state === 'signing-in' ? 'Signing in…' : 'Sign in'}</button>
+    </form> : <form onSubmit={handleRegister}>
+      <label htmlFor="register-username">Username</label>
+      <input id="register-username" name="username" autoComplete="username" required disabled={state === 'signing-up'} />
+      <label htmlFor="register-email">Email</label>
+      <input id="register-email" name="email" type="email" autoComplete="email" required disabled={state === 'signing-up'} />
+      <label htmlFor="register-password">Password</label>
+      <input id="register-password" name="password" type="password" autoComplete="new-password" required disabled={state === 'signing-up'} />
+      <label htmlFor="confirm-password">Confirm password</label>
+      <input id="confirm-password" name="confirmPassword" type="password" autoComplete="new-password" required disabled={state === 'signing-up'} />
+      {authError && <p role="alert">{authError}</p>}
+      <button type="submit" disabled={state === 'signing-up'}>{state === 'signing-up' ? 'Creating account…' : 'Create account'}</button>
+    </form>}
+    <button type="button" className="auth-switch" onClick={() => { setAuthMode(authMode === 'login' ? 'register' : 'login'); setAuthError('') }}>
+      {authMode === 'login' ? 'New to OpsDesk? Create an account' : 'Already have an account? Sign in'}
+    </button>
+  </section></main>
   if (state === 'dashboard-loading') return <main className="dashboard"><p role="status">Loading dashboard…</p></main>
   if (state === 'dashboard-error') return <main className="dashboard"><h1>Dashboard unavailable</h1><p role="alert">We could not load dashboard data. Please try again.</p><button onClick={() => setState('dashboard-loading')}>Retry</button></main>
 

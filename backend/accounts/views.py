@@ -9,7 +9,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .serializers import CurrentUserSerializer
+from .serializers import CurrentUserSerializer, RegistrationSerializer
 
 
 @require_GET
@@ -61,3 +61,26 @@ def session_logout(request):
         return JsonResponse({"detail": "Authentication credentials were not provided."}, status=401)
     logout(request)
     return JsonResponse({}, status=200)
+
+
+@require_POST
+@csrf_protect
+def session_register(request):
+    try:
+        payload = json.loads(request.body or "{}")
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse({"detail": "Request body must be valid JSON."}, status=400)
+
+    if not isinstance(payload, dict):
+        return JsonResponse({"detail": "Request body must be a JSON object."}, status=400)
+
+    serializer = RegistrationSerializer(data=payload)
+    if not serializer.is_valid():
+        return JsonResponse(serializer.errors, status=400)
+
+    user = serializer.save()
+    login(request, user)
+    return JsonResponse({
+        "user": CurrentUserSerializer(user).data,
+        "csrfToken": get_token(request),
+    }, status=201)

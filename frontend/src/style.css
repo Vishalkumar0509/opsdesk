@@ -187,3 +187,6 @@ a { color: var(--teal); font-weight: 650; }
   .comment-meta time { text-align: left; }
   .user-create-form { grid-template-columns: 1fr; }
 }
+
+.auth-card .auth-switch { margin-top: 16px; padding: 8px 0; background: transparent; color: var(--teal); font-weight: 650; }
+.auth-card .auth-switch:hover { background: transparent; color: #0b514b; text-decoration: underline; }
