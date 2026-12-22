@@ -24,3 +24,7 @@ npm-debug.log*
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Temporary evidence-pack browser and PDF rendering files
+docs/.edge-probe/
+docs/.pdf-render/

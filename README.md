@@ -33,7 +33,15 @@ The example values are for local development only. `.env` is ignored by Git. Do 
 - An explicitly set `DJANGO_SECRET_KEY`, at least 50 characters long and containing at least 16 distinct characters. Generate it randomly with Django's `get_random_secret_key()` and provide it through deployment secret management; never use the local example value.
 - An explicitly set, non-empty `POSTGRES_PASSWORD`; the local fallback password is not accepted in production mode.
 
-With `DJANGO_DEBUG=0`, both session and CSRF cookies have `Secure` enabled. Production must use HTTPS and separately configure the exact `DJANGO_ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` values for its eventual deployment. No hosting provider or deployment infrastructure is selected here.
+With `DJANGO_DEBUG=0`, both session and CSRF cookies have `Secure` enabled. Production uses HTTPS on Render with Neon PostgreSQL. Deployment configures exact `DJANGO_ALLOWED_HOSTS` and `CSRF_TRUSTED_ORIGINS` values through the service environment.
+
+## Public deployment
+
+- Live application: <https://opsdesk-l5tc.onrender.com/>
+- Database-aware health endpoint: <https://opsdesk-l5tc.onrender.com/api/health/>
+- Public source repository: <https://github.com/Vishalkumar0509/opsdesk>
+
+The production frontend build and Django checks passed, and the health endpoint was verified with an `ok` application and database response. These production checks are separate from the local test suites and hosted GitHub Actions runs. The documented hosted CI evidence includes five successful runs; see [`docs/evidence/README.md`](docs/evidence/README.md).
 
 ## Production image build (not a deployment)
 
@@ -136,6 +144,8 @@ docker compose exec backend python manage.py test
 The backend test suite includes authentication/CSRF, role and visibility permissions, incident workflow/audit history, public comments, Administrator user management, SLA calculations and history, and database-backed health checks. It uses the PostgreSQL test database in the Compose/CI workflow.
 
 The backend test checks the health endpoint against a database-backed Django test database. These commands require the Compose services to be running.
+
+Recorded submission evidence distinguishes the environments: the local SQLite backend suite passed 88 tests; an earlier PostgreSQL-backed backend suite passed 81; and the frontend suite passed 39. The production frontend build and Django checks succeeded. Five successful hosted GitHub Actions runs are recorded separately in [`docs/evidence/README.md`](docs/evidence/README.md), as is the production health check. These counts are historical evidence and are not results of running the commands in this README during this documentation update.
 
 ## Stop the application
 

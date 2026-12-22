@@ -62,10 +62,23 @@ The PostgreSQL result below was recorded after production-configuration hardenin
 
 The five production-configuration tests and their separate verification are documented in [`production-configuration.md`](production-configuration.md).
 
+## Later CI and production evidence update
+
+Later recorded results include a local in-memory SQLite backend suite with
+88 tests passed. The earlier PostgreSQL-backed backend suite remains 81/81;
+it is a separate, earlier result and is not a PostgreSQL run of the 88-test
+suite. The frontend suite remains 39/39 passed, with a successful production
+frontend build and Django checks recorded separately. Five successful hosted
+GitHub Actions runs have since been verified; their run IDs are indexed in
+[`README.md`](README.md). Production uses Render and Neon, with the public
+health endpoint verified as documented in
+[`production-configuration.md`](production-configuration.md).
+
 ## Limitations
 
 - Codex verification above used SQLite; the separate WSL run verified the listed PostgreSQL-backed behavior.
-- CI and production behavior were not verified.
+- The Phase 4 checks above are local and historical; later hosted CI and
+  production evidence is documented separately.
 - User-management changes are not written to a dedicated cross-user audit log; incident history remains unchanged.
 - The password-reset endpoint uses Django's standard configured validators; no custom password-policy system was added.
 - No concurrency stress test was performed, including for active-administrator locking.

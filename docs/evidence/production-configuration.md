@@ -20,9 +20,18 @@ The following later Docker-backed results were verified on **20 December 2026**:
 
 The final 81-test backend result is separate from the earlier historical 76-test Phase 4 result recorded in [`phase-4-user-management.md`](phase-4-user-management.md). It reflects the later complete backend suite after production-configuration hardening.
 
-## Work still pending
+## Hosted CI and production verification
 
-- No successful hosted GitHub Actions run is established.
-- Public repository publication is pending.
-- No public deployment, production host, production secret store, or production PostgreSQL service is established or verified.
-- These checks verify settings behavior; they do not certify a production deployment or its operational security.
+Five successful hosted GitHub Actions runs have been verified:
+
+- [51020672814](https://github.com/Vishalkumar0509/opsdesk/actions/runs/51020672814)
+- [50796170339](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50796170339)
+- [50794442877](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50794442877)
+- [50769995047](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50769995047)
+- [50622027609](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50622027609)
+
+Production hosting is configured using Render and Neon. The live application is <https://opsdesk-l5tc.onrender.com/> and its database-aware health endpoint is <https://opsdesk-l5tc.onrender.com/api/health/>. Production frontend build and Django checks succeeded; the health endpoint returned an application and database `ok` response. These production observations do not certify operational security or full authenticated workflows.
+
+## Evidence boundaries
+
+The 88-test SQLite suite, earlier 81-test PostgreSQL suite, 39-test frontend suite, and hosted CI runs are separate evidence. A healthy endpoint verifies service and database reachability at the observed time; it does not establish production-scale behavior, authenticated workflow coverage, or a security certification.

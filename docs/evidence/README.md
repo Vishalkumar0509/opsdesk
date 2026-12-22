@@ -5,23 +5,21 @@
 This evidence pack documents the development of OpsDesk and the use of
 Codex during planning, implementation, verification, and release preparation.
 
-The challenge page specifies eight lifecycle stages, from Understand to
-Automate, but does not publish the names of the six intermediate stages.
-The labels below are descriptive working labels used to organise the
-available evidence. They are not represented as official organiser labels.
+The evidence is organised under the challenge's exact eight lifecycle
+stages.
 
 ## Lifecycle evidence map
 
-| Stage | Working label | Project evidence | Current evidence status |
-|---|---|---|---|
-| 1 | Understand | `../problem-statement.md` | Problem, users, motivation, assumptions, and validation gaps documented. |
-| 2 | Define | `../requirements.md` | MVP scope, user stories, acceptance criteria, permission matrix, and testing requirements documented. |
-| 3 | Plan | `../roadmap.md`, initial planning commit | Milestones, timebox, exit evidence, and deferred scope documented. |
-| 4 | Design | `../architecture-proposal.md`, `../../AGENTS.md` | Architecture, data model, security boundaries, workflow, and Codex working rules documented. |
-| 5 | Build | `milestone-1.md`, `milestone-2a.md`, `milestone-2b.md`, `milestone-3a.md`, `milestone-3b.md`, `phase-4-user-management.md`, `production-configuration.md` | Implementation and production configuration hardening are recorded across the foundation, incident lifecycle, dashboard, and user-management work. |
-| 6 | Verify and review | Milestone evidence documents, `phase-4-user-management.md`, `production-configuration.md` | Local Docker Compose startup and health verification are established. Final PostgreSQL backend suite: 81/81 passed; frontend suite: 39/39 passed; production build, Django system check, and migration consistency check passed. Hosted GitHub Actions success is not established. |
-| 7 | Release | `../../README.md`, `../../compose.yaml` | Local Docker Compose startup and health verification are established. Public repository publication and public deployment remain pending; no public deployment is claimed. |
-| 8 | Automate | `../../.github/workflows/checks.yml` | GitHub Actions frontend and PostgreSQL-backed backend jobs are configured. A successful hosted workflow run has not yet been established. |
+| Stage | Project evidence | Evidence status |
+|---|---|---|
+| 1. Understand | `../problem-statement.md` | Problem, users, motivation, assumptions, and validation gaps documented. |
+| 2. Plan | `../requirements.md`, `../roadmap.md` | MVP scope, acceptance criteria, permission matrix, milestones, and deferred scope documented. |
+| 3. Build | `../architecture-proposal.md`, milestone documents, `production-configuration.md` | Architecture and implementation across the incident workflow, dashboard, user management, and production configuration are recorded. |
+| 4. Test | Milestone evidence documents; hosted runs listed below | Local SQLite backend suite: 88 passed. Earlier PostgreSQL-backed backend suite: 81 passed. Frontend suite: 39 passed. Production frontend build, Django checks, and production health check passed. Five hosted GitHub Actions runs are also verified. |
+| 5. Review | Milestone evidence documents, `production-configuration.md` | Permission and workflow checks, configuration review, and known limitations are recorded. Full authenticated production behavior and performance/security certification were not verified. |
+| 6. Document | This evidence pack, `codex-usage.md`, `codex-tasks.md`, milestone documents | Recorded project decisions, selected sanitized Codex metadata/task evidence, actual checks, and limitations are indexed. |
+| 7. Ship | `../../README.md`, Render and Neon production configuration, [submission PDF](../OpsDesk_Evidence_Pack.pdf) | Public repository and live Render application backed by Neon. The application and database-aware health endpoint were observed healthy on 22 December 2026. |
+| 8. Automate | `../../.github/workflows/checks.yml` | Five successful hosted GitHub Actions runs verified: [51020672814](https://github.com/Vishalkumar0509/opsdesk/actions/runs/51020672814), [50796170339](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50796170339), [50794442877](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50794442877), [50769995047](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50769995047), and [50622027609](https://github.com/Vishalkumar0509/opsdesk/actions/runs/50622027609). |
 
 ## Codex model and usage evidence
 
@@ -38,6 +36,8 @@ modified the Git repository.
 - [`codex-tasks.md`](codex-tasks.md) — summarised Codex task history from selected session excerpts.
 
 ## Milestone evidence
+
+- [`../OpsDesk_Evidence_Pack.pdf`](../OpsDesk_Evidence_Pack.pdf) — submission-ready visual summary; regenerate with [`../README-Evidence-Pack.md`](../README-Evidence-Pack.md).
 
 - [`milestone-1.md`](milestone-1.md) — development foundation.
 - [`milestone-2a.md`](milestone-2a.md) — initial application and authentication work.
@@ -62,12 +62,12 @@ modified the Git repository.
 - Missing prompt details, model metadata, or verification results are
   not inferred.
 
-## Remaining submission work
+## Deployment and verification links
 
-1. Review and strengthen the Codex task/prompt evidence using available
-   source records without inventing historical interactions.
-2. Run and verify the GitHub Actions workflow after repository publication.
-3. Verify the documented application startup and demo workflow from a
-   clean environment where practical.
-4. Prepare a public repository and runnable release, subject to approval.
-5. Review the final evidence pack for completeness and sensitive data.
+- Public repository: <https://github.com/Vishalkumar0509/opsdesk>
+- Live application: <https://opsdesk-l5tc.onrender.com/>
+- Health endpoint: <https://opsdesk-l5tc.onrender.com/api/health/>
+- Production hosting: Render application with Neon PostgreSQL.
+
+The hosted CI results are separate from local test results and production
+health verification. See the submission PDF for the concise reviewer view.

@@ -54,7 +54,7 @@ Link artifacts to requirement IDs. Exclude credentials, real incident content, a
 ## Assumptions and unresolved items
 
 - Capacity estimate assumes 20–25 focused hours each week; revise scope if availability differs.
-- Local Compose is the demo baseline; no hosting provider or production pilot is selected.
+- Local Compose remains the reproducible development baseline. The submitted public deployment is hosted on Render with Neon PostgreSQL; this does not establish a production pilot or operational readiness for real incident data.
 - Demo SLA defaults and at-risk formula are configurable examples, not contractual or industry standards. Validate before operational use.
 - Real-data deployment would require backup/restore, monitoring, retention, HTTPS, and an operational owner beyond this month.
 - User interviews may not be available; record that as a discovery limitation.
